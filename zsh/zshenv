@@ -1,0 +1,12 @@
+# Disable Terminal.app per-tab session save/restore (~/.zsh_sessions)
+export SHELL_SESSIONS_DISABLE=1
+
+# Baseline PATH for non-login, non-interactive shells (scripts, IDEs, agents)
+typeset -U path PATH
+path=(
+  "$HOME/.local/bin"
+  "/opt/homebrew/bin"
+  "/opt/homebrew/sbin"
+  $path
+)
+export PATH

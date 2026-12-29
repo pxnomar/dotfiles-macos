@@ -1,0 +1,21 @@
+# Login shell environment (Terminal.app, GUI/IDE, login subshells)
+
+# 1. Homebrew (Apple Silicon)
+if [[ -x /opt/homebrew/bin/brew ]]; then
+  eval "$(/opt/homebrew/bin/brew shellenv zsh)"
+fi
+
+# 2. mise shims for non-interactive shells, Git hooks, and GUI/IDE
+if command -v mise >/dev/null 2>&1; then
+  eval "$(mise activate zsh --shims)"
+fi
+
+# 3. JetBrains Toolbox CLI scripts
+if [[ -d "$HOME/Library/Application Support/JetBrains/Toolbox/scripts" ]]; then
+  path+=("$HOME/Library/Application Support/JetBrains/Toolbox/scripts")
+fi
+
+# 4. OrbStack CLI & completions
+if [[ -r "$HOME/.orbstack/shell/init.zsh" ]]; then
+  source "$HOME/.orbstack/shell/init.zsh"
+fi

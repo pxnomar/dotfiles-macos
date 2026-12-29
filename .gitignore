@@ -1,0 +1,4 @@
+.DS_Store
+AUDIT.md
+*.bak.*
+.zcompdump*

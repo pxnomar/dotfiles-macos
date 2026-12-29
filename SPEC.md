@@ -1,0 +1,79 @@
+# `SPEC.md` — Спецификация `dotfiles-macos`
+
+## 1. Цель и границы
+- **Репозиторий:** публичный GitHub `https://github.com/pxnomar/dotfiles-macos`, клонируется в `~/.dotfiles`.
+- **Политика секретов:** строго **0 секретов** в репе (никаких ключей, токенов, `.ovpn`, подписок, `.env`, истории шелла). Локальный `AUDIT.md` хранится вне репозитория и добавлен в `.gitignore`.
+- **Область ответственности:** сырой сборщик пакетов (`Brewfile`), идемпотентный `bootstrap.sh`, конфиги `zsh`, `git` и `mise`.
+- **Вне скоупа (настраивается вручную после переустановки):** `defaults write`, схема `Terminal.app` (`Clear Dark`), тонкие настройки GUI-приложений, сторонние шрифты (`font-*`, Nerd Fonts, `Manrope`), AI-конфиги и старые хвосты в `~`.
+
+## 2. Структура репозитория (`~/.dotfiles`)
+```text
+dotfiles-macos/
+├── .gitignore
+├── README.md            # Инструкция запуска на голой macOS и шпаргалка флагов
+├── SPEC.md              # Зафиксированное ТЗ
+├── Brewfile             # 12 CLI formulae + 26 GUI casks (0 taps)
+├── bootstrap.sh         # Идемпотентный установщик (--brew | --links | --runtimes)
+├── git/
+│   └── gitconfig        # -> ~/.gitconfig
+├── mise/
+│   └── config.toml      # -> ~/.config/mise/config.toml
+└── zsh/
+    ├── zshenv           # -> ~/.zshenv
+    ├── zprofile         # -> ~/.zprofile
+    └── zshrc            # -> ~/.zshrc
+```
+
+## 3. Состав `Brewfile`
+- **CLI formulae (`12` шт., все из `homebrew/core`):**
+  `bat`, `biome`, `eza`, `fd`, `gh`, `jq`, `mise`, `ouch`, `ripgrep`, `ruff`, `typst`, `uv`.
+- **GUI casks (`26` шт., все из `homebrew/cask`, `0` дополнительных taps):**
+  `antigravity`, `antigravity-cli`, `antigravity-ide`, `artcraft-launcher`, `bruno`, `clash-verge-rev`, `dbeaver-community`, `deepseek-harness`, `drawio`, `figma`, `google-chrome`, `handy`, `jetbrains-toolbox`, `keka`, `obs`, `obsidian`, `onlyoffice`, `openmtp`, `openvpn-connect`, `orbstack`, `pearcleaner`, `sonarqube-cli`, `telegram`, `utm`, `windows-app`, `yandex-music`.
+  - `.pkg`-установщики (требуют `sudo` на шаге `--brew`): `openvpn-connect`, `windows-app`.
+- **Осознанно не переносится:** `libreoffice`, `android-file-transfer`, `Android Studio`, `Riot Client`, `rustup`/`cargo`, `go`, `java`, `php`, Python `3.12`/`3.13`, `Manrope` и Nerd Fonts, `fzf`/`zoxide`/`git-delta`/`dust`/`procs`, `stow`/`chezmoi`.
+
+## 4. Рантаймы и конфиги
+- **`mise` (`mise/config.toml` → `~/.config/mise/config.toml`):**
+  - `[tools]`: `node = "lts"` (вместе с `npm`), `pnpm = "latest"`.
+  - `[settings]`: `idiomatic_version_file_enable_tools = ["node", "pnpm"]`.
+- **`uv` (в шаге `--runtimes`):**
+  - `uv python install 3.14` (единственная версия по умолчанию).
+  - `uv tool install --upgrade --python 3.14 'markitdown[all]'` (подтверждена совместимость prebuilt wheels на `arm64 macOS 27.2.1`: `markitdown==0.1.10`, `magika==1.0.3`, `onnxruntime==1.32.0`).
+- **`git` (`git/gitconfig` → `~/.gitconfig`):**
+  - `[user]`: `name = pxnomar`, `email = pxnomar@gmail.com`.
+  - `[init]`: `defaultBranch = main`.
+  - `[credential "https://github.com"]` и `[credential "https://gist.github.com"]`: `helper =` + `helper = !/opt/homebrew/bin/gh auth git-credential`.
+
+## 5. Политика `zsh` (целевой холодный старт `< 60 ms`)
+- **Движок:** голый `zsh` без фреймворков и сторонних плагинов, 100% совместимость со встроенным `Terminal.app` (без TrueColor и без Nerd Fonts).
+- **`zsh/zshenv`:** `SHELL_SESSIONS_DISABLE=1`, `typeset -U path PATH`, базовый `PATH` (`$HOME/.local/bin`, `/opt/homebrew/bin`, `/opt/homebrew/sbin`).
+- **`zsh/zprofile`:** Homebrew `shellenv zsh`, `mise activate zsh --shims`, JetBrains Toolbox scripts `PATH` (если есть), `~/.orbstack/shell/init.zsh` (если есть). Вычищен `ANDROID_HOME`.
+- **`zsh/zshrc`:**
+  - `typeset -U path PATH fpath FPATH`, приоритет `$HOME/.local/bin`, Homebrew `site-functions` в `fpath`, `mise activate zsh`.
+  - Вычищены мёртвые `$HOME/.cargo/bin`, `$HOME/go/bin`, функция `wp()`, `fnm`, `vpn-setup`/`vpn-off`.
+  - `export PIP_REQUIRE_VIRTUALENV=true`.
+  - История (`HISTSIZE=50000`, `SAVEHIST=50000`, `share_history`, `hist_ignore_all_dups`, `hist_ignore_space`, `hist_reduce_blanks`, `extended_history`).
+  - **Умный `compinit`:** пересобирает `~/.zcompdump` только если файла нет или он старше 24 часов, иначе `compinit -C`.
+  - **Нативный Git-prompt (`vcs_info`):** стандартные ANSI-цвета (`%F{cyan}%1~%f${vcs_info_msg_0_} %# `).
+  - **Интерактивные алиасы** (только при `[[ -o interactive ]]` + `command -v`):
+    - `ls='eza --group-directories-first'`
+    - `ll='eza -la --git --group-directories-first'`
+    - `lt='eza --tree --level=2 --git-ignore'`
+    - `cat='bat --paging=never --theme=ansi --style=plain'`
+    - `tw='typst watch'`, `tc='typst compile'`, `md='markitdown'`
+    - `find` и `grep` **не переопределяются** (`fd` и `rg` вызываются своими именами).
+    - Быстрый откат к системным утилитам: `\ls`, `\cat` (или `command ls`, `command cat`).
+
+## 6. Логика `bootstrap.sh`
+- `set -euo pipefail`, проверка macOS (`Darwin`) и Apple Silicon (`/opt/homebrew`).
+- Флаги: без флагов запускает все 3 шага подряд; поддерживает `--brew`, `--links`, `--runtimes`, `-h|--help` (можно комбинировать).
+- **`--brew`:** проверяет Xcode CLT (`xcode-select -p`), прогревает `sudo -v` с фоновым keep-alive и очисткой через `trap` (для `.pkg`-касков), ставит Homebrew если отсутствует, делает `eval "$(/opt/homebrew/bin/brew shellenv)"`, запускает `brew bundle --file="$DOTFILES_DIR/Brewfile"`.
+- **`--links`:** идемпотентно линкует 5 файлов; если на целевом пути уже корректный симлинк — пропускает; если обычный файл или чужой симлинк — сохраняет резервную копию `*.bak.<YYYYMMDD-HHMMSS>`.
+- **`--runtimes`:** подключает Homebrew `shellenv`, запускает `mise install`, `uv python install 3.14` и `uv tool install --upgrade --python 3.14 'markitdown[all]'`.
+- В конце выводит чеклист ручных шагов после установки.
+
+## 7. Фазы миграции
+1. **До вайпа:**sanity-чек локальных данных, проверка `markitdown[all]` на Python 3.14 (выполнено), очистка зашитого PAT (выполнено).
+2. **Сборка репы:** генерация `dotfiles-macos` (локальный `AUDIT.md` вне репы).
+3. **Проверка:** синтаксис (`bash -n`, `zsh -n`), `brew bundle check`, проверка `homebrew/cask` & `homebrew/core`, тест идемпотентности `--links`, изолированный тест `ZDOTDIR`, проверка отсутствия секретов → `gh repo create` + `git push`.
+4. **Чистая macOS:** `xcode-select --install` → `git clone` в `~/.dotfiles` → `~/.dotfiles/bootstrap.sh` → `exec zsh` → `gh auth login` → ручная настройка `Terminal.app` и GUI-приложений.

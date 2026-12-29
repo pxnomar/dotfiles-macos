@@ -1,0 +1,70 @@
+# Interactive zsh configuration: fast, portable (Terminal.app safe, no Nerd Fonts / TrueColor)
+
+# ---------- PATH & FPATH ----------
+typeset -U path PATH fpath FPATH
+
+path=(
+  "$HOME/.local/bin"
+  $path
+)
+
+if [[ -d "${HOMEBREW_PREFIX:-/opt/homebrew}/share/zsh/site-functions" ]]; then
+  fpath=("${HOMEBREW_PREFIX:-/opt/homebrew}/share/zsh/site-functions" $fpath)
+fi
+
+# Dynamic tool versions via mise (prepends active node/pnpm to PATH)
+if command -v mise >/dev/null 2>&1; then
+  eval "$(mise activate zsh)"
+fi
+
+# ---------- Python Guardrail ----------
+export PIP_REQUIRE_VIRTUALENV=true
+
+# ---------- History ----------
+HISTFILE="${HOME}/.zsh_history"
+HISTSIZE=50000
+SAVEHIST=50000
+setopt share_history hist_ignore_all_dups hist_ignore_space \
+       hist_reduce_blanks extended_history
+
+# ---------- Completion (rebuild dump at most once every 24h) ----------
+autoload -Uz compinit
+() {
+  setopt local_options extended_glob
+  local dump="${ZDOTDIR:-$HOME}/.zcompdump"
+  local -a stale=( ${dump}(#qN.mh+24) )
+  if [[ ! -f "$dump" || ${#stale} -gt 0 ]]; then
+    compinit -d "$dump"
+  else
+    compinit -C -d "$dump"
+  fi
+}
+
+# ---------- Prompt (native ANSI + Git branch via vcs_info) ----------
+autoload -Uz vcs_info add-zsh-hook
+setopt prompt_subst
+zstyle ':vcs_info:*' enable git
+zstyle ':vcs_info:git:*' formats ' %F{yellow}(%b)%f'
+zstyle ':vcs_info:git:*' actionformats ' %F{yellow}(%b|%a)%f'
+_update_vcs_info() { vcs_info }
+add-zsh-hook precmd _update_vcs_info
+PROMPT='%F{cyan}%1~%f${vcs_info_msg_0_} %# '
+
+# ---------- Interactive Command Replacements & Aliases ----------
+# Only active in interactive shells; bypass anytime with \ls or \cat.
+# find and grep are intentionally NOT overridden (use fd and rg directly).
+if [[ -o interactive ]]; then
+  if command -v eza >/dev/null 2>&1; then
+    alias ls='eza --group-directories-first'
+    alias ll='eza -la --git --group-directories-first'
+    alias lt='eza --tree --level=2 --git-ignore'
+  fi
+
+  if command -v bat >/dev/null 2>&1; then
+    alias cat='bat --paging=never --theme=ansi --style=plain'
+  fi
+
+  alias tw='typst watch'
+  alias tc='typst compile'
+  alias md='markitdown'
+fi
