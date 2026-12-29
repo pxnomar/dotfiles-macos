@@ -8,13 +8,14 @@ usage() {
   cat <<'EOF'
 Usage: bootstrap.sh [OPTIONS]
 
-Without options, runs all stages in order: --brew, --links, --runtimes, --dsh
+Without options, runs all stages in order: --brew, --links, --runtimes, --ide, --dsh
 (skips --dsh gracefully if the Desktop profile is not initialized yet).
 
 Options:
   --brew      Verify Xcode CLT, warm up sudo, install Homebrew if missing, run brew bundle
   --links     Idempotently symlink zsh, git, and mise configs (backs up conflicts to *.bak.<ts>)
   --runtimes  Install mise tools (node, pnpm) and uv Python 3.14 + markitdown[all]
+  --ide       Install Antigravity IDE extensions from ide/extensions.txt
   --dsh       Install DeepSeek Harness Desktop plugins from dsh/plugins.txt (after first app launch + Cmd+Q)
   -h, --help  Show this help message and exit
 EOF
@@ -126,6 +127,51 @@ run_runtimes() {
   uv tool install --upgrade --python 3.14 'markitdown[all]'
 }
 
+run_ide() {
+  log "Stage: --ide"
+
+  if [[ -x /opt/homebrew/bin/brew ]]; then
+    eval "$(/opt/homebrew/bin/brew shellenv)"
+  fi
+
+  command -v antigravity-ide >/dev/null 2>&1 || die "antigravity-ide CLI not found. Run with --brew first."
+
+  local extensions_file="$DOTFILES_DIR/ide/extensions.txt"
+  [[ -f "$extensions_file" ]] || die "Missing extensions list: $extensions_file"
+
+  local -a extensions=()
+  local line
+  while IFS= read -r line || [[ -n "$line" ]]; do
+    line="$(printf '%s' "$line" | sed -e 's/#.*$//' -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')"
+    [[ -n "$line" ]] && extensions+=("$line")
+  done < "$extensions_file"
+
+  if [[ ${#extensions[@]} -eq 0 ]]; then
+    log "No extensions listed in $extensions_file."
+    return 0
+  fi
+
+  local -a failed=()
+  local ext
+  for ext in "${extensions[@]}"; do
+    log "Installing IDE extension: $ext"
+    if ! antigravity-ide --install-extension "$ext"; then
+      log "WARN: failed to install $ext (continuing)"
+      failed+=("$ext")
+    fi
+  done
+
+  if [[ ${#failed[@]} -gt 0 ]]; then
+    log "ERROR: Failed to install the following Antigravity IDE extensions:"
+    for ext in "${failed[@]}"; do
+      printf '  - %s\n' "$ext" >&2
+    done
+    return 1
+  fi
+
+  log "All ${#extensions[@]} Antigravity IDE extensions installed."
+}
+
 run_dsh() {
   log "Stage: --dsh"
 
@@ -220,6 +266,7 @@ EOF
 RUN_BREW=0
 RUN_LINKS=0
 RUN_RUNTIMES=0
+RUN_IDE=0
 RUN_DSH=0
 EXPLICIT_DSH=0
 DSH_PENDING=0
@@ -228,6 +275,7 @@ if [[ $# -eq 0 ]]; then
   RUN_BREW=1
   RUN_LINKS=1
   RUN_RUNTIMES=1
+  RUN_IDE=1
   RUN_DSH=1
   EXPLICIT_DSH=0
 else
@@ -236,6 +284,7 @@ else
       --brew)     RUN_BREW=1 ;;
       --links)    RUN_LINKS=1 ;;
       --runtimes) RUN_RUNTIMES=1 ;;
+      --ide)      RUN_IDE=1 ;;
       --dsh)      RUN_DSH=1; EXPLICIT_DSH=1 ;;
       -h|--help)  usage; exit 0 ;;
       *)
@@ -252,6 +301,7 @@ check_platform
 [[ "$RUN_BREW"     -eq 1 ]] && run_brew
 [[ "$RUN_LINKS"    -eq 1 ]] && run_links
 [[ "$RUN_RUNTIMES" -eq 1 ]] && run_runtimes
+[[ "$RUN_IDE"      -eq 1 ]] && run_ide
 [[ "$RUN_DSH"      -eq 1 ]] && run_dsh
 
 print_next_steps

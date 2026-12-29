@@ -21,12 +21,13 @@
 
 ## Флаги `bootstrap.sh`
 
-Без флагов выполняются все четыре шага подряд (`--dsh` аккуратно пропускается, если профиль Desktop ещё не инициализирован). Можно запускать выборочно или комбинировать:
+Без флагов выполняются все пять шагов подряд (`--dsh` аккуратно пропускается, если профиль Desktop ещё не инициализирован). Можно запускать выборочно или комбинировать:
 
 ```bash
 ~/.dotfiles/bootstrap.sh --brew      # Xcode CLT check, Homebrew, brew bundle
 ~/.dotfiles/bootstrap.sh --links     # Симлинки конфигов (с бэкапом *.bak.<ts>)
 ~/.dotfiles/bootstrap.sh --runtimes  # mise install + uv Python 3.14 + markitdown[all]
+~/.dotfiles/bootstrap.sh --ide       # 18 расширений Antigravity IDE из ide/extensions.txt
 ~/.dotfiles/bootstrap.sh --dsh       # 9 плагинов DeepSeek Harness Desktop из dsh/plugins.txt
 ~/.dotfiles/bootstrap.sh --help      # Справка
 ```
@@ -69,6 +70,19 @@
 - `find` и `grep` **не переопределены** — используйте `fd` и `rg` напрямую.
 
 Временный откат к системной утилите: `\ls`, `\cat` (или `command ls`, `command cat`).
+
+## Antigravity IDE и App
+
+- **Расширения Antigravity IDE (`--ide`):** список из 18 расширений хранится в [ide/extensions.txt](ide/extensions.txt) и ставится автоматически через `antigravity-ide --install-extension` (включено в дефолтный прогон `bootstrap.sh`). Настройки `settings.json` остаются ручными в GUI.
+- **Плагины Antigravity App / CLI (шпаргалка для Plugins Manager):**
+  `figma`, `gsheets` и `wordpress` требуют OAuth-входа в браузере, поэтому ставятся вручную из Marketplace после входа в аккаунт:
+  - `chrome-devtools-plugin`
+  - `context7`
+  - `figma`
+  - `gemini-api`
+  - `gsheets`
+  - `modern-web-guidance-plugin`
+  - `wordpress`
 
 ## После установки (вручную)
 

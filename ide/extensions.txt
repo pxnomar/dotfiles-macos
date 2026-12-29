@@ -1,0 +1,20 @@
+# Antigravity IDE extensions (installed via: bootstrap.sh --ide)
+# Blank lines and comments (#) are ignored.
+biomejs.biome
+bmewburn.vscode-intelephense-client
+bradlc.vscode-tailwindcss
+christian-kohler.path-intellisense
+clinyong.vscode-css-modules
+dbaeumer.vscode-eslint
+dsznajder.es7-react-js-snippets
+ecmel.vscode-html-css
+esbenp.prettier-vscode
+formulahendry.auto-rename-tag
+jock.svg
+kisstkondoros.vscode-gutter-preview
+ms-azuretools.vscode-containers
+pranaygp.vscode-css-peek
+ritwickdey.liveserver
+styled-components.vscode-styled-components
+usernamehw.errorlens
+xdebug.php-debug
