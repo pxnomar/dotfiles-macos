@@ -1,0 +1,11 @@
+# DeepSeek Harness Desktop plugins (unpinned; installed via: bootstrap.sh --dsh)
+# Blank lines and comments (#) are ignored.
+@liustack/modlens
+billion-context
+brooks-lint
+cc-safety-net
+dsh-context
+dsh-free-search
+dsh-mnemon
+dshmarket
+github:GanyuanRan/Aegis

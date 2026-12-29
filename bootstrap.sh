@@ -8,12 +8,14 @@ usage() {
   cat <<'EOF'
 Usage: bootstrap.sh [OPTIONS]
 
-Without options, runs all stages in order: --brew, --links, --runtimes.
+Without options, runs all stages in order: --brew, --links, --runtimes, --dsh
+(skips --dsh gracefully if the Desktop profile is not initialized yet).
 
 Options:
   --brew      Verify Xcode CLT, warm up sudo, install Homebrew if missing, run brew bundle
   --links     Idempotently symlink zsh, git, and mise configs (backs up conflicts to *.bak.<ts>)
   --runtimes  Install mise tools (node, pnpm) and uv Python 3.14 + markitdown[all]
+  --dsh       Install DeepSeek Harness Desktop plugins from dsh/plugins.txt (after first app launch + Cmd+Q)
   -h, --help  Show this help message and exit
 EOF
 }
@@ -124,6 +126,80 @@ run_runtimes() {
   uv tool install --upgrade --python 3.14 'markitdown[all]'
 }
 
+run_dsh() {
+  log "Stage: --dsh"
+
+  local dsh_bin="/Applications/DeepSeek Harness.app/Contents/Resources/runtime/cli/bin/dsh"
+  local profile_manifest="$HOME/.dsh/profiles/desktop/package.json"
+  local plugins_file="$DOTFILES_DIR/dsh/plugins.txt"
+
+  [[ -f "$plugins_file" ]] || die "Missing plugins list: $plugins_file"
+
+  if [[ ! -x "$dsh_bin" ]]; then
+    if [[ "$EXPLICIT_DSH" -eq 1 ]]; then
+      die "DeepSeek Harness CLI not found at $dsh_bin. Install DeepSeek Harness (--brew) first."
+    fi
+    log "SKIP: DeepSeek Harness.app not installed yet."
+    DSH_PENDING=1
+    return 0
+  fi
+
+  if [[ ! -f "$profile_manifest" ]]; then
+    if [[ "$EXPLICIT_DSH" -eq 1 ]]; then
+      die "DeepSeek Harness Desktop profile not initialized ($profile_manifest missing). Open DeepSeek Harness once, fully quit it (Cmd+Q), then run: $DOTFILES_DIR/bootstrap.sh --dsh"
+    fi
+    log "SKIP: DeepSeek Harness Desktop profile not initialized yet (open app once, quit with Cmd+Q, then run: $DOTFILES_DIR/bootstrap.sh --dsh)"
+    DSH_PENDING=1
+    return 0
+  fi
+
+  if pgrep -x "DeepSeek Harness" >/dev/null 2>&1; then
+    if [[ "$EXPLICIT_DSH" -eq 1 ]]; then
+      die "DeepSeek Harness is currently running. Fully quit it (Cmd+Q) before installing plugins."
+    fi
+    log "SKIP: DeepSeek Harness is running (quit with Cmd+Q, then run: $DOTFILES_DIR/bootstrap.sh --dsh)"
+    DSH_PENDING=1
+    return 0
+  fi
+
+  local -a plugins=()
+  local line
+  while IFS= read -r line || [[ -n "$line" ]]; do
+    line="$(printf '%s' "$line" | sed -e 's/#.*$//' -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')"
+    [[ -n "$line" ]] && plugins+=("$line")
+  done < "$plugins_file"
+
+  if [[ ${#plugins[@]} -eq 0 ]]; then
+    log "No plugins listed in $plugins_file."
+    return 0
+  fi
+
+  log "Installing ${#plugins[@]} DeepSeek Harness Desktop plugins (batch)..."
+  if "$dsh_bin" plugin --profile desktop add "${plugins[@]}"; then
+    log "All ${#plugins[@]} DeepSeek Harness plugins installed."
+    return 0
+  fi
+
+  log "Batch install failed; retrying plugins one by one..."
+  local -a failed=()
+  local pkg
+  for pkg in "${plugins[@]}"; do
+    log "Installing plugin: $pkg"
+    if ! "$dsh_bin" plugin --profile desktop add "$pkg"; then
+      log "WARN: failed to install $pkg (skipping)"
+      failed+=("$pkg")
+    fi
+  done
+
+  if [[ ${#failed[@]} -gt 0 ]]; then
+    log "ERROR: Failed to install the following DeepSeek Harness plugins:"
+    for pkg in "${failed[@]}"; do
+      printf '  - %s\n' "$pkg" >&2
+    done
+    return 1
+  fi
+}
+
 print_next_steps() {
   cat <<'EOF'
 
@@ -133,22 +209,34 @@ Done. Next manual steps:
   3. Quick sanity checks:   git config --list && mise ls && uv python list && markitdown --help
   4. Configure Terminal.app (Clear Dark), macOS System Settings, and GUI apps manually.
 EOF
+  if [[ "$DSH_PENDING" -eq 1 ]]; then
+    cat <<EOF
+  5. DeepSeek Harness plugins: open DeepSeek Harness once, fully quit it (Cmd+Q),
+     then run: $DOTFILES_DIR/bootstrap.sh --dsh
+EOF
+  fi
 }
 
 RUN_BREW=0
 RUN_LINKS=0
 RUN_RUNTIMES=0
+RUN_DSH=0
+EXPLICIT_DSH=0
+DSH_PENDING=0
 
 if [[ $# -eq 0 ]]; then
   RUN_BREW=1
   RUN_LINKS=1
   RUN_RUNTIMES=1
+  RUN_DSH=1
+  EXPLICIT_DSH=0
 else
   for arg in "$@"; do
     case "$arg" in
       --brew)     RUN_BREW=1 ;;
       --links)    RUN_LINKS=1 ;;
       --runtimes) RUN_RUNTIMES=1 ;;
+      --dsh)      RUN_DSH=1; EXPLICIT_DSH=1 ;;
       -h|--help)  usage; exit 0 ;;
       *)
         printf '[bootstrap] ERROR: Unknown option: %s\n\n' "$arg" >&2
@@ -164,5 +252,6 @@ check_platform
 [[ "$RUN_BREW"     -eq 1 ]] && run_brew
 [[ "$RUN_LINKS"    -eq 1 ]] && run_links
 [[ "$RUN_RUNTIMES" -eq 1 ]] && run_runtimes
+[[ "$RUN_DSH"      -eq 1 ]] && run_dsh
 
 print_next_steps

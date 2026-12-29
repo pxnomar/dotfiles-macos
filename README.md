@@ -21,16 +21,31 @@
 
 ## Флаги `bootstrap.sh`
 
-Без флагов выполняются все три шага подряд. Можно запускать выборочно или комбинировать:
+Без флагов выполняются все четыре шага подряд (`--dsh` аккуратно пропускается, если профиль Desktop ещё не инициализирован). Можно запускать выборочно или комбинировать:
 
 ```bash
 ~/.dotfiles/bootstrap.sh --brew      # Xcode CLT check, Homebrew, brew bundle
 ~/.dotfiles/bootstrap.sh --links     # Симлинки конфигов (с бэкапом *.bak.<ts>)
 ~/.dotfiles/bootstrap.sh --runtimes  # mise install + uv Python 3.14 + markitdown[all]
+~/.dotfiles/bootstrap.sh --dsh       # 9 плагинов DeepSeek Harness Desktop из dsh/plugins.txt
 ~/.dotfiles/bootstrap.sh --help      # Справка
 ```
 
 > На шаге `--brew` скрипт один раз запрашивает `sudo` для `.pkg`-касков (`openvpn-connect`, `windows-app`).
+
+## Плагины DeepSeek Harness Desktop (`--dsh`)
+
+Используется встроенный CLI внутри `DeepSeek Harness.app` (со своим изолированным Node 24 / pnpm 11) — отдельный Node `dsh` не ставится.
+
+1. Один раз откройте `DeepSeek Harness`, чтобы он инициализировал `~/.dsh/profiles/desktop/package.json`.
+2. Полностью закройте приложение (`Cmd+Q`).
+3. Запустите:
+
+   ```bash
+   ~/.dotfiles/bootstrap.sh --dsh
+   ```
+
+Скрипт ставит 9 плагинов из [dsh/plugins.txt](dsh/plugins.txt) без фиксации версий: сначала одним быстрым батчем, а при конфликте совместимости — по одному с отчётом по неудавшимся. Файл `cordis.patch.yml` не переносится — язык, модель и настройки плагинов выставляются вручную в GUI.
 
 ## Симлинки
 

@@ -13,7 +13,9 @@ dotfiles-macos/
 ├── README.md            # Инструкция запуска на голой macOS и шпаргалка флагов
 ├── SPEC.md              # Зафиксированное ТЗ
 ├── Brewfile             # 12 CLI formulae + 26 GUI casks (0 taps)
-├── bootstrap.sh         # Идемпотентный установщик (--brew | --links | --runtimes)
+├── bootstrap.sh         # Идемпотентный установщик (--brew | --links | --runtimes | --dsh)
+├── dsh/
+│   └── plugins.txt      # 9 активных плагинов DeepSeek Harness Desktop (без пина версий)
 ├── git/
 │   └── gitconfig        # -> ~/.gitconfig
 ├── mise/
@@ -44,6 +46,12 @@ dotfiles-macos/
   - `[init]`: `defaultBranch = main`.
   - `[credential "https://github.com"]` и `[credential "https://gist.github.com"]`: `helper =` + `helper = !/opt/homebrew/bin/gh auth git-credential`.
 
+### 4.1 DeepSeek Harness Desktop (`dsh/plugins.txt` + `--dsh`)
+- **Единый источник истины:** только `cask "deepseek-harness"` и его встроенный CLI (`/Applications/DeepSeek Harness.app/Contents/Resources/runtime/cli/bin/dsh`, собственный Node 24 / pnpm 11). Отдельный Node-пакет `dsh` не ставится.
+- **Состав (`9` активных плагинов без фиксации версий):** `@liustack/modlens`, `billion-context`, `brooks-lint`, `cc-safety-net`, `dsh-context`, `dsh-free-search`, `dsh-mnemon`, `dshmarket`, `github:GanyuanRan/Aegis`.
+- **Исключено:** `dsh-design-studio` (был отключён) и `cordis.patch.yml` (настраивается вручную в GUI, чтобы избежать конфликтов перезаписи и версий).
+- **Механика `--dsh`:** проверяет наличие `.app`, инициализированный `~/.dsh/profiles/desktop/package.json` и отсутствие запущенного процесса `DeepSeek Harness` (`pgrep`). При полном запуске без флагов и неготовности профиля аккуратно пропускает шаг с подсказкой. Пробует быстрый батч-инсталл; при ошибке отката переключается на поштучную установку со списком проблемных пакетов.
+
 ## 5. Политика `zsh` (целевой холодный старт `< 60 ms`)
 - **Движок:** голый `zsh` без фреймворков и сторонних плагинов, 100% совместимость со встроенным `Terminal.app` (без TrueColor и без Nerd Fonts).
 - **`zsh/zshenv`:** `SHELL_SESSIONS_DISABLE=1`, `typeset -U path PATH`, базовый `PATH` (`$HOME/.local/bin`, `/opt/homebrew/bin`, `/opt/homebrew/sbin`).
@@ -66,10 +74,11 @@ dotfiles-macos/
 
 ## 6. Логика `bootstrap.sh`
 - `set -euo pipefail`, проверка macOS (`Darwin`) и Apple Silicon (`/opt/homebrew`).
-- Флаги: без флагов запускает все 3 шага подряд; поддерживает `--brew`, `--links`, `--runtimes`, `-h|--help` (можно комбинировать).
+- Флаги: без флагов запускает все 4 шага подряд (`--dsh` пропускается с подсказкой, если профиль Desktop не инициализирован); поддерживает `--brew`, `--links`, `--runtimes`, `--dsh`, `-h|--help` (можно комбинировать).
 - **`--brew`:** проверяет Xcode CLT (`xcode-select -p`), прогревает `sudo -v` с фоновым keep-alive и очисткой через `trap` (для `.pkg`-касков), ставит Homebrew если отсутствует, делает `eval "$(/opt/homebrew/bin/brew shellenv)"`, запускает `brew bundle --file="$DOTFILES_DIR/Brewfile"`.
 - **`--links`:** идемпотентно линкует 5 файлов; если на целевом пути уже корректный симлинк — пропускает; если обычный файл или чужой симлинк — сохраняет резервную копию `*.bak.<YYYYMMDD-HHMMSS>`.
 - **`--runtimes`:** подключает Homebrew `shellenv`, запускает `mise install`, `uv python install 3.14` и `uv tool install --upgrade --python 3.14 'markitdown[all]'`.
+- **`--dsh`:** проверяет наличие `DeepSeek Harness.app`, созданного профиля `desktop` и закрытого приложения, затем ставит 9 плагинов из `dsh/plugins.txt` батчем с откатом на поштучную установку.
 - В конце выводит чеклист ручных шагов после установки.
 
 ## 7. Фазы миграции
