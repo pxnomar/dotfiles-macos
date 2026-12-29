@@ -1,4 +1,4 @@
 # Stage 1 base casks — installed before enabling VPN via: bootstrap.sh --base
-# No sudo required (.app bundles only).
+# .app bundles only (sudo is only requested if Homebrew itself is not installed yet).
 cask "clash-verge-rev"
 cask "obsidian"

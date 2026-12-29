@@ -3,6 +3,8 @@ set -euo pipefail
 
 DOTFILES_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
 SUDO_KEEPALIVE_PID=""
+TMP_CURLRC=""
+TMP_BREW_INSTALL=""
 
 usage() {
   cat <<'EOF'
@@ -12,8 +14,8 @@ Without options, runs all stages in order: --brew, --links, --runtimes, --ide, -
 (skips --dsh gracefully if the Desktop profile is not initialized yet).
 
 Options:
-  --base      Stage 1 (pre-VPN, no sudo): verify Xcode CLT, install Homebrew, install Brewfile.base (Clash Verge + Obsidian)
-  --brew      Stage 2 packages: verify Xcode CLT, warm up sudo, install Homebrew if missing, run Brewfile.base + Brewfile
+  --base      Stage 1 (pre-VPN): link git/gitconfig (HTTP/1.1 + 500MB buffer), verify Xcode CLT, request sudo & install Homebrew if missing, install Brewfile.base (Clash Verge + Obsidian) over HTTP/1.1 with live progress
+  --brew      Stage 2 packages: verify Xcode CLT, warm up sudo, install Homebrew if missing, run Brewfile.base + Brewfile with live progress
   --links     Idempotently symlink zsh, git, and mise configs (backs up conflicts to *.bak.<ts>)
   --runtimes  Install mise tools (node, pnpm) and uv Python 3.14 + markitdown[all]
   --ide       Install Antigravity IDE extensions from ide/extensions.txt
@@ -36,6 +38,12 @@ cleanup() {
     kill "$SUDO_KEEPALIVE_PID" 2>/dev/null || true
     wait "$SUDO_KEEPALIVE_PID" 2>/dev/null || true
   fi
+  if [[ -n "$TMP_CURLRC" ]]; then
+    rm -f "$TMP_CURLRC"
+  fi
+  if [[ -n "$TMP_BREW_INSTALL" ]]; then
+    rm -f "$TMP_BREW_INSTALL"
+  fi
 }
 trap cleanup EXIT
 
@@ -48,32 +56,13 @@ check_platform() {
   fi
 }
 
-ensure_homebrew() {
-  if ! xcode-select -p >/dev/null 2>&1; then
-    die "Xcode Command Line Tools not found. Run 'xcode-select --install', wait for it to finish, then re-run this script."
+warm_sudo() {
+  local reason="$1"
+  if [[ -n "$SUDO_KEEPALIVE_PID" ]]; then
+    return 0
   fi
 
-  if [[ ! -x /opt/homebrew/bin/brew ]]; then
-    log "Installing Homebrew..."
-    NONINTERACTIVE=1 /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
-  fi
-
-  eval "$(/opt/homebrew/bin/brew shellenv)"
-}
-
-run_base() {
-  log "Stage: --base (pre-VPN, no sudo)"
-  ensure_homebrew
-  log "Installing base apps from Brewfile.base (Clash Verge + Obsidian)..."
-  brew bundle --file="$DOTFILES_DIR/Brewfile.base"
-}
-
-run_brew() {
-  log "Stage: --brew"
-  ensure_homebrew
-
-  # Warm up sudo once for .pkg casks (e.g. openvpn-connect, windows-app).
-  log "Requesting sudo credentials for .pkg casks..."
+  log "Requesting sudo credentials (${reason})..."
   sudo -v
   (
     while true; do
@@ -83,10 +72,83 @@ run_brew() {
     done
   ) 2>/dev/null &
   SUDO_KEEPALIVE_PID=$!
+}
+
+ensure_homebrew() {
+  if ! xcode-select -p >/dev/null 2>&1; then
+    die "Xcode Command Line Tools not found. Run 'xcode-select --install', wait for it to finish, then re-run this script."
+  fi
+
+  if [[ ! -x /opt/homebrew/bin/brew ]]; then
+    warm_sudo "required to install Homebrew into /opt/homebrew"
+
+    TMP_BREW_INSTALL="$(mktemp /tmp/homebrew-install.XXXXXX)"
+    log "Downloading Homebrew installer (HTTP/1.1)..."
+    local attempt=1
+    local downloaded=0
+    while [[ "$attempt" -le 3 ]]; do
+      if curl --http1.1 -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh -o "$TMP_BREW_INSTALL" && [[ -s "$TMP_BREW_INSTALL" ]]; then
+        downloaded=1
+        break
+      fi
+      log "WARN: Failed to download Homebrew installer (attempt $attempt/3); retrying..."
+      attempt=$((attempt + 1))
+      sleep 2
+    done
+    [[ "$downloaded" -eq 1 ]] || die "Failed to download Homebrew install script after 3 attempts."
+
+    local -a brew_env=(
+      GIT_CONFIG_COUNT=2
+      GIT_CONFIG_KEY_0=http.version
+      GIT_CONFIG_VALUE_0=HTTP/1.1
+      GIT_CONFIG_KEY_1=http.postBuffer
+      GIT_CONFIG_VALUE_1=524288000
+      HOMEBREW_CURL_RETRIES=5
+      NONINTERACTIVE=1
+    )
+    if [[ -n "$TMP_CURLRC" ]]; then
+      brew_env+=("HOMEBREW_CURLRC=$TMP_CURLRC")
+    fi
+
+    log "Installing Homebrew..."
+    env "${brew_env[@]}" /bin/bash "$TMP_BREW_INSTALL"
+    rm -f "$TMP_BREW_INSTALL"
+    TMP_BREW_INSTALL=""
+  fi
+
+  eval "$(/opt/homebrew/bin/brew shellenv)"
+}
+
+run_base() {
+  log "Stage: --base (pre-VPN: git HTTP/1.1, Homebrew, Brewfile.base)"
+  # Link ~/.gitconfig early so both Homebrew's installer and brew (which strips GIT_CONFIG_*
+  # via env -i while keeping HOME) use http.version=HTTP/1.1 and http.postBuffer=524288000,
+  # and --links later sees an existing valid symlink without creating a .bak file.
+  link_file "$DOTFILES_DIR/git/gitconfig" "$HOME/.gitconfig"
+
+  # Temporary curlrc forcing HTTP/1.1 for pre-VPN Homebrew downloads (absolute path required).
+  TMP_CURLRC="$(mktemp /tmp/dotfiles-curlrc.XXXXXX)"
+  printf 'http1.1\n' > "$TMP_CURLRC"
+
+  ensure_homebrew
+  log "Installing base apps from Brewfile.base (Clash Verge + Obsidian)..."
+  HOMEBREW_CURLRC="$TMP_CURLRC" HOMEBREW_CURL_RETRIES=5 \
+    brew bundle --verbose --file="$DOTFILES_DIR/Brewfile.base"
+
+  rm -f "$TMP_CURLRC"
+  TMP_CURLRC=""
+}
+
+run_brew() {
+  log "Stage: --brew"
+  ensure_homebrew
+
+  # Warm up sudo once for .pkg casks (e.g. openvpn-connect, windows-app).
+  warm_sudo "required for .pkg casks (openvpn-connect, windows-app)"
 
   log "Running Brewfile.base and Brewfile..."
-  brew bundle --file="$DOTFILES_DIR/Brewfile.base"
-  brew bundle --file="$DOTFILES_DIR/Brewfile"
+  HOMEBREW_CURL_RETRIES=5 brew bundle --verbose --file="$DOTFILES_DIR/Brewfile.base"
+  HOMEBREW_CURL_RETRIES=5 brew bundle --verbose --file="$DOTFILES_DIR/Brewfile"
 }
 
 link_file() {

@@ -12,10 +12,10 @@
    xcode-select --install
    ```
 
-2. Клонируйте репозиторий и поставьте базу до включения VPN (Homebrew + `Clash Verge` + `Obsidian`, без `sudo`):
+2. Клонируйте репозиторий (с HTTP/1.1 и увеличенным буфером на случай нестабильной сети) и поставьте базу до включения VPN (`--base` линкует `git/gitconfig`, один раз запрашивает `sudo` если Homebrew ещё не установлен, и ставит Homebrew + `Clash Verge` + `Obsidian` по HTTP/1.1 с живым прогрессом):
 
    ```bash
-   git clone https://github.com/pxnomar/dotfiles-macos.git ~/.dotfiles
+   git -c http.version=HTTP/1.1 -c http.postBuffer=524288000 clone https://github.com/pxnomar/dotfiles-macos.git ~/.dotfiles
    ~/.dotfiles/bootstrap.sh --base
    ```
 
@@ -36,8 +36,8 @@
 Без флагов выполняются все пять шагов подряд (`--dsh` аккуратно пропускается, если профиль Desktop ещё не инициализирован). Можно запускать выборочно или комбинировать:
 
 ```bash
-~/.dotfiles/bootstrap.sh --base      # Этап 1 (до VPN, без sudo): Homebrew + Brewfile.base
-~/.dotfiles/bootstrap.sh --brew      # Xcode CLT check, Homebrew, Brewfile.base + Brewfile
+~/.dotfiles/bootstrap.sh --base      # Этап 1 (до VPN): git HTTP/1.1, Homebrew (sudo при установке), Brewfile.base с живым прогрессом
+~/.dotfiles/bootstrap.sh --brew      # Xcode CLT check, Homebrew, Brewfile.base + Brewfile с живым прогрессом
 ~/.dotfiles/bootstrap.sh --links     # Симлинки конфигов (с бэкапом *.bak.<ts>)
 ~/.dotfiles/bootstrap.sh --runtimes  # mise install + uv Python 3.14 + markitdown[all]
 ~/.dotfiles/bootstrap.sh --ide       # 18 расширений Antigravity IDE из ide/extensions.txt
@@ -45,7 +45,7 @@
 ~/.dotfiles/bootstrap.sh --help      # Справка
 ```
 
-> На шаге `--brew` скрипт один раз запрашивает `sudo` для `.pkg`-касков (`openvpn-connect`, `windows-app`).
+> На шаге `--base` скрипт один раз запрашивает `sudo`, только если Homebrew ещё не установлен; на шаге `--brew` — для `.pkg`-касков (`openvpn-connect`, `windows-app`).
 
 ## Плагины DeepSeek Harness Desktop (`--dsh`)
 

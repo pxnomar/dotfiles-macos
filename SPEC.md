@@ -12,7 +12,7 @@ dotfiles-macos/
 ├── .gitignore
 ├── README.md            # Инструкция запуска на голой macOS и шпаргалка флагов
 ├── SPEC.md              # Зафиксированное ТЗ
-├── Brewfile.base        # Этап 1 (до VPN, без sudo): clash-verge-rev + obsidian
+├── Brewfile.base        # Этап 1 (до VPN): clash-verge-rev + obsidian
 ├── Brewfile             # Этап 2: 12 CLI formulae + 24 GUI casks (0 taps)
 ├── bootstrap.sh         # Идемпотентный установщик (--base | --brew | --links | --runtimes | --ide | --dsh)
 ├── dsh/
@@ -30,8 +30,8 @@ dotfiles-macos/
 ```
 
 ## 3. Состав `Brewfile.base` и `Brewfile`
-- **`Brewfile.base` (`2` casks, ставятся до VPN без `sudo` через `--base`):**
-  `clash-verge-rev`, `obsidian`.
+- **`Brewfile.base` (`2` casks, ставятся до VPN через `--base`):**
+  `clash-verge-rev`, `obsidian` (только `.app`-бандлы; `sudo` нужен лишь если сам Homebrew ещё не установлен).
 - **`Brewfile` — CLI formulae (`12` шт., все из `homebrew/core`):**
   `bat`, `biome`, `eza`, `fd`, `gh`, `jq`, `mise`, `ouch`, `ripgrep`, `ruff`, `typst`, `uv`.
 - **`Brewfile` — GUI casks (`24` шт., все из `homebrew/cask`, `0` дополнительных taps; итого `26` вместе с `Brewfile.base`):**
@@ -49,6 +49,7 @@ dotfiles-macos/
 - **`git` (`git/gitconfig` → `~/.gitconfig`):**
   - `[user]`: `name = pxnomar`, `email = pxnomar@gmail.com`.
   - `[init]`: `defaultBranch = main`.
+  - `[http]`: `version = HTTP/1.1`, `postBuffer = 524288000` (500 MiB, защита от обрывов HTTP/2).
   - `[credential "https://github.com"]` и `[credential "https://gist.github.com"]`: `helper =` + `helper = !/opt/homebrew/bin/gh auth git-credential`.
 
 ### 4.1 DeepSeek Harness Desktop (`dsh/plugins.txt` + `--dsh`)
@@ -84,8 +85,9 @@ dotfiles-macos/
 ## 6. Логика `bootstrap.sh`
 - `set -euo pipefail`, проверка macOS (`Darwin`) и Apple Silicon (`/opt/homebrew`).
 - Флаги: без флагов запускает все 5 шагов подряд (`--dsh` пропускается с подсказкой, если профиль Desktop не инициализирован); поддерживает `--base`, `--brew`, `--links`, `--runtimes`, `--ide`, `--dsh`, `-h|--help` (можно комбинировать).
-- **`--base` (Этап 1, до VPN, без `sudo`):** проверяет Xcode CLT, ставит Homebrew если отсутствует, устанавливает `Brewfile.base` (`clash-verge-rev` и `obsidian`) и выводит напоминание включить **TUN Mode** в Clash Verge перед полной установкой.
-- **`--brew` (Этап 2):** проверяет Xcode CLT, ставит Homebrew если отсутствует, прогревает `sudo -v` с фоновым keep-alive и очисткой через `trap` (для `.pkg`-касков), запускает `brew bundle` по `Brewfile.base` и `Brewfile`.
+- **`warm_sudo()`:** общий переиспользуемый хелпер прогрева `sudo -v` с фоновым keep-alive и очисткой через `trap` (не запускает дублирующий keep-alive).
+- **`--base` (Этап 1, до VPN):** заранее линкует `git/gitconfig` в `~/.gitconfig` (чтобы HTTP/1.1 и буфер 500 МБ подхватили и установщик Homebrew, и сам `brew`, который чистит `GIT_CONFIG_*` через `env -i`), создаёт временный `HOMEBREW_CURLRC` с `http1.1`, проверяет Xcode CLT, при отсутствии Homebrew запрашивает `sudo` через `warm_sudo()` и ставит Homebrew (скачивая `install.sh` через `curl --http1.1` циклом из 3 попыток, с `GIT_CONFIG_*`, `HOMEBREW_CURL_RETRIES=5`, `NONINTERACTIVE=1`), устанавливает `Brewfile.base` (`clash-verge-rev` и `obsidian`) с `HOMEBREW_CURLRC`, `HOMEBREW_CURL_RETRIES=5` и `brew bundle --verbose` (живой прогресс-бар `curl`) и выводит напоминание включить **TUN Mode** в Clash Verge перед полной установкой.
+- **`--brew` (Этап 2):** проверяет Xcode CLT, ставит Homebrew если отсутствует (через `warm_sudo()` + HTTP/1.1), прогревает `sudo` через `warm_sudo()` для `.pkg`-касков, запускает `brew bundle --verbose` с `HOMEBREW_CURL_RETRIES=5` по `Brewfile.base` и `Brewfile`.
 - **`--links`:** идемпотентно линкует 5 файлов; если на целевом пути уже корректный симлинк — пропускает; если обычный файл или чужой симлинк — сохраняет резервную копию `*.bak.<YYYYMMDD-HHMMSS>`.
 - **`--runtimes`:** подключает Homebrew `shellenv`, запускает `mise install`, `uv python install 3.14` и `uv tool install --upgrade --python 3.14 'markitdown[all]'`.
 - **`--ide`:** ставит 18 расширений из `ide/extensions.txt` через `antigravity-ide --install-extension` (при ошибках собирает список проблемных ID и завершается с ненулевым кодом).
@@ -96,4 +98,4 @@ dotfiles-macos/
 1. **До вайпа:**sanity-чек локальных данных, проверка `markitdown[all]` на Python 3.14 (выполнено), очистка зашитого PAT (выполнено).
 2. **Сборка репы:** генерация `dotfiles-macos` (локальный `AUDIT.md` вне репы).
 3. **Проверка:** синтаксис (`bash -n`, `zsh -n`), `brew bundle check`, проверка `homebrew/cask` & `homebrew/core`, тест идемпотентности `--links`, изолированный тест `ZDOTDIR`, проверка отсутствия секретов → `gh repo create` + `git push`.
-4. **Чистая macOS:** `xcode-select --install` → `git clone` в `~/.dotfiles` → `~/.dotfiles/bootstrap.sh` → `exec zsh` → `gh auth login` → ручная настройка `Terminal.app` и GUI-приложений.
+4. **Чистая macOS:** `xcode-select --install` → `git -c http.version=HTTP/1.1 -c http.postBuffer=524288000 clone` в `~/.dotfiles` → `~/.dotfiles/bootstrap.sh --base` → включить **TUN Mode** в Clash Verge → `~/.dotfiles/bootstrap.sh` → `exec zsh` → `gh auth login` → ручная настройка `Terminal.app` и GUI-приложений.
