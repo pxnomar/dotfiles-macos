@@ -1,0 +1,4 @@
+# Stage 1 base casks — installed before enabling VPN via: bootstrap.sh --base
+# No sudo required (.app bundles only).
+cask "clash-verge-rev"
+cask "obsidian"

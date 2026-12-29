@@ -12,7 +12,8 @@ Without options, runs all stages in order: --brew, --links, --runtimes, --ide, -
 (skips --dsh gracefully if the Desktop profile is not initialized yet).
 
 Options:
-  --brew      Verify Xcode CLT, warm up sudo, install Homebrew if missing, run brew bundle
+  --base      Stage 1 (pre-VPN, no sudo): verify Xcode CLT, install Homebrew, install Brewfile.base (Clash Verge + Obsidian)
+  --brew      Stage 2 packages: verify Xcode CLT, warm up sudo, install Homebrew if missing, run Brewfile.base + Brewfile
   --links     Idempotently symlink zsh, git, and mise configs (backs up conflicts to *.bak.<ts>)
   --runtimes  Install mise tools (node, pnpm) and uv Python 3.14 + markitdown[all]
   --ide       Install Antigravity IDE extensions from ide/extensions.txt
@@ -47,12 +48,29 @@ check_platform() {
   fi
 }
 
-run_brew() {
-  log "Stage: --brew"
-
+ensure_homebrew() {
   if ! xcode-select -p >/dev/null 2>&1; then
     die "Xcode Command Line Tools not found. Run 'xcode-select --install', wait for it to finish, then re-run this script."
   fi
+
+  if [[ ! -x /opt/homebrew/bin/brew ]]; then
+    log "Installing Homebrew..."
+    NONINTERACTIVE=1 /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
+  fi
+
+  eval "$(/opt/homebrew/bin/brew shellenv)"
+}
+
+run_base() {
+  log "Stage: --base (pre-VPN, no sudo)"
+  ensure_homebrew
+  log "Installing base apps from Brewfile.base (Clash Verge + Obsidian)..."
+  brew bundle --file="$DOTFILES_DIR/Brewfile.base"
+}
+
+run_brew() {
+  log "Stage: --brew"
+  ensure_homebrew
 
   # Warm up sudo once for .pkg casks (e.g. openvpn-connect, windows-app).
   log "Requesting sudo credentials for .pkg casks..."
@@ -66,13 +84,8 @@ run_brew() {
   ) 2>/dev/null &
   SUDO_KEEPALIVE_PID=$!
 
-  if [[ ! -x /opt/homebrew/bin/brew ]]; then
-    log "Installing Homebrew..."
-    NONINTERACTIVE=1 /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
-  fi
-
-  eval "$(/opt/homebrew/bin/brew shellenv)"
-  log "Running brew bundle..."
+  log "Running Brewfile.base and Brewfile..."
+  brew bundle --file="$DOTFILES_DIR/Brewfile.base"
   brew bundle --file="$DOTFILES_DIR/Brewfile"
 }
 
@@ -246,6 +259,17 @@ run_dsh() {
   fi
 }
 
+print_base_next_steps() {
+  cat <<EOF
+
+Base stage done (Homebrew + Clash Verge + Obsidian).
+Next steps:
+  1. Open Obsidian to access your notes/configs.
+  2. Open Clash Verge and enable TUN Mode (so brew/uv/mise/gh route through VPN).
+  3. Run the full setup: $DOTFILES_DIR/bootstrap.sh
+EOF
+}
+
 print_next_steps() {
   cat <<'EOF'
 
@@ -263,6 +287,7 @@ EOF
   fi
 }
 
+RUN_BASE=0
 RUN_BREW=0
 RUN_LINKS=0
 RUN_RUNTIMES=0
@@ -281,6 +306,7 @@ if [[ $# -eq 0 ]]; then
 else
   for arg in "$@"; do
     case "$arg" in
+      --base)     RUN_BASE=1 ;;
       --brew)     RUN_BREW=1 ;;
       --links)    RUN_LINKS=1 ;;
       --runtimes) RUN_RUNTIMES=1 ;;
@@ -298,10 +324,17 @@ fi
 
 check_platform
 
+if [[ "$RUN_BASE" -eq 1 && "$RUN_BREW" -eq 0 ]]; then
+  run_base
+fi
 [[ "$RUN_BREW"     -eq 1 ]] && run_brew
 [[ "$RUN_LINKS"    -eq 1 ]] && run_links
 [[ "$RUN_RUNTIMES" -eq 1 ]] && run_runtimes
 [[ "$RUN_IDE"      -eq 1 ]] && run_ide
 [[ "$RUN_DSH"      -eq 1 ]] && run_dsh
 
-print_next_steps
+if [[ "$RUN_BASE" -eq 1 && "$RUN_BREW" -eq 0 && "$RUN_LINKS" -eq 0 && "$RUN_RUNTIMES" -eq 0 && "$RUN_IDE" -eq 0 && "$RUN_DSH" -eq 0 ]]; then
+  print_base_next_steps
+else
+  print_next_steps
+fi

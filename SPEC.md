@@ -12,8 +12,9 @@ dotfiles-macos/
 ├── .gitignore
 ├── README.md            # Инструкция запуска на голой macOS и шпаргалка флагов
 ├── SPEC.md              # Зафиксированное ТЗ
-├── Brewfile             # 12 CLI formulae + 26 GUI casks (0 taps)
-├── bootstrap.sh         # Идемпотентный установщик (--brew | --links | --runtimes | --ide | --dsh)
+├── Brewfile.base        # Этап 1 (до VPN, без sudo): clash-verge-rev + obsidian
+├── Brewfile             # Этап 2: 12 CLI formulae + 24 GUI casks (0 taps)
+├── bootstrap.sh         # Идемпотентный установщик (--base | --brew | --links | --runtimes | --ide | --dsh)
 ├── dsh/
 │   └── plugins.txt      # 9 активных плагинов DeepSeek Harness Desktop (без пина версий)
 ├── git/
@@ -28,11 +29,13 @@ dotfiles-macos/
     └── zshrc            # -> ~/.zshrc
 ```
 
-## 3. Состав `Brewfile`
-- **CLI formulae (`12` шт., все из `homebrew/core`):**
+## 3. Состав `Brewfile.base` и `Brewfile`
+- **`Brewfile.base` (`2` casks, ставятся до VPN без `sudo` через `--base`):**
+  `clash-verge-rev`, `obsidian`.
+- **`Brewfile` — CLI formulae (`12` шт., все из `homebrew/core`):**
   `bat`, `biome`, `eza`, `fd`, `gh`, `jq`, `mise`, `ouch`, `ripgrep`, `ruff`, `typst`, `uv`.
-- **GUI casks (`26` шт., все из `homebrew/cask`, `0` дополнительных taps):**
-  `antigravity`, `antigravity-cli`, `antigravity-ide`, `artcraft-launcher`, `bruno`, `clash-verge-rev`, `dbeaver-community`, `deepseek-harness`, `drawio`, `figma`, `google-chrome`, `handy`, `jetbrains-toolbox`, `keka`, `obs`, `obsidian`, `onlyoffice`, `openmtp`, `openvpn-connect`, `orbstack`, `pearcleaner`, `sonarqube-cli`, `telegram`, `utm`, `windows-app`, `yandex-music`.
+- **`Brewfile` — GUI casks (`24` шт., все из `homebrew/cask`, `0` дополнительных taps; итого `26` вместе с `Brewfile.base`):**
+  `antigravity`, `antigravity-cli`, `antigravity-ide`, `artcraft-launcher`, `bruno`, `dbeaver-community`, `deepseek-harness`, `drawio`, `figma`, `google-chrome`, `handy`, `jetbrains-toolbox`, `keka`, `obs`, `onlyoffice`, `openmtp`, `openvpn-connect`, `orbstack`, `pearcleaner`, `sonarqube-cli`, `telegram`, `utm`, `windows-app`, `yandex-music`.
   - `.pkg`-установщики (требуют `sudo` на шаге `--brew`): `openvpn-connect`, `windows-app`.
 - **Осознанно не переносится:** `libreoffice`, `android-file-transfer`, `Android Studio`, `Riot Client`, `rustup`/`cargo`, `go`, `java`, `php`, Python `3.12`/`3.13`, `Manrope` и Nerd Fonts, `fzf`/`zoxide`/`git-delta`/`dust`/`procs`, `stow`/`chezmoi`.
 
@@ -80,8 +83,9 @@ dotfiles-macos/
 
 ## 6. Логика `bootstrap.sh`
 - `set -euo pipefail`, проверка macOS (`Darwin`) и Apple Silicon (`/opt/homebrew`).
-- Флаги: без флагов запускает все 5 шагов подряд (`--dsh` пропускается с подсказкой, если профиль Desktop не инициализирован); поддерживает `--brew`, `--links`, `--runtimes`, `--ide`, `--dsh`, `-h|--help` (можно комбинировать).
-- **`--brew`:** проверяет Xcode CLT (`xcode-select -p`), прогревает `sudo -v` с фоновым keep-alive и очисткой через `trap` (для `.pkg`-касков), ставит Homebrew если отсутствует, делает `eval "$(/opt/homebrew/bin/brew shellenv)"`, запускает `brew bundle --file="$DOTFILES_DIR/Brewfile"`.
+- Флаги: без флагов запускает все 5 шагов подряд (`--dsh` пропускается с подсказкой, если профиль Desktop не инициализирован); поддерживает `--base`, `--brew`, `--links`, `--runtimes`, `--ide`, `--dsh`, `-h|--help` (можно комбинировать).
+- **`--base` (Этап 1, до VPN, без `sudo`):** проверяет Xcode CLT, ставит Homebrew если отсутствует, устанавливает `Brewfile.base` (`clash-verge-rev` и `obsidian`) и выводит напоминание включить **TUN Mode** в Clash Verge перед полной установкой.
+- **`--brew` (Этап 2):** проверяет Xcode CLT, ставит Homebrew если отсутствует, прогревает `sudo -v` с фоновым keep-alive и очисткой через `trap` (для `.pkg`-касков), запускает `brew bundle` по `Brewfile.base` и `Brewfile`.
 - **`--links`:** идемпотентно линкует 5 файлов; если на целевом пути уже корректный симлинк — пропускает; если обычный файл или чужой симлинк — сохраняет резервную копию `*.bak.<YYYYMMDD-HHMMSS>`.
 - **`--runtimes`:** подключает Homebrew `shellenv`, запускает `mise install`, `uv python install 3.14` и `uv tool install --upgrade --python 3.14 'markitdown[all]'`.
 - **`--ide`:** ставит 18 расширений из `ide/extensions.txt` через `antigravity-ide --install-extension` (при ошибках собирает список проблемных ID и завершается с ненулевым кодом).

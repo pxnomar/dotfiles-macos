@@ -12,11 +12,23 @@
    xcode-select --install
    ```
 
-2. Клонируйте репозиторий и запустите установщик:
+2. Клонируйте репозиторий и поставьте базу до включения VPN (Homebrew + `Clash Verge` + `Obsidian`, без `sudo`):
 
    ```bash
    git clone https://github.com/pxnomar/dotfiles-macos.git ~/.dotfiles
+   ~/.dotfiles/bootstrap.sh --base
+   ```
+
+3. Откройте `Obsidian` и `Clash Verge`, включите **TUN Mode** *(нужно, чтобы `brew`, `uv`, `mise`, `gh` и `pnpm` ходили через VPN — системный прокси macOS часть CLI игнорирует)*, затем запустите полную установку:
+
+   ```bash
    ~/.dotfiles/bootstrap.sh
+   ```
+
+4. Один раз откройте `DeepSeek Harness`, полностью закройте (`Cmd+Q`) и доставьте плагины:
+
+   ```bash
+   ~/.dotfiles/bootstrap.sh --dsh
    ```
 
 ## Флаги `bootstrap.sh`
@@ -24,7 +36,8 @@
 Без флагов выполняются все пять шагов подряд (`--dsh` аккуратно пропускается, если профиль Desktop ещё не инициализирован). Можно запускать выборочно или комбинировать:
 
 ```bash
-~/.dotfiles/bootstrap.sh --brew      # Xcode CLT check, Homebrew, brew bundle
+~/.dotfiles/bootstrap.sh --base      # Этап 1 (до VPN, без sudo): Homebrew + Brewfile.base
+~/.dotfiles/bootstrap.sh --brew      # Xcode CLT check, Homebrew, Brewfile.base + Brewfile
 ~/.dotfiles/bootstrap.sh --links     # Симлинки конфигов (с бэкапом *.bak.<ts>)
 ~/.dotfiles/bootstrap.sh --runtimes  # mise install + uv Python 3.14 + markitdown[all]
 ~/.dotfiles/bootstrap.sh --ide       # 18 расширений Antigravity IDE из ide/extensions.txt
