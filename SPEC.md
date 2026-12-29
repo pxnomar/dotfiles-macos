@@ -13,7 +13,7 @@ dotfiles-macos/
 ├── README.md            # Инструкция запуска на голой macOS и шпаргалка флагов
 ├── SPEC.md              # Зафиксированное ТЗ
 ├── Brewfile.base        # Этап 1 (до VPN): clash-verge-rev + obsidian
-├── Brewfile             # Этап 2: 12 CLI formulae + 24 GUI casks (0 taps)
+├── Brewfile             # Этап 2: 12 CLI formulae + 23 GUI casks (0 taps)
 ├── bootstrap.sh         # Идемпотентный установщик (--base | --brew | --links | --runtimes | --ide | --dsh)
 ├── dsh/
 │   └── plugins.txt      # 9 активных плагинов DeepSeek Harness Desktop (без пина версий)
@@ -34,10 +34,10 @@ dotfiles-macos/
   `clash-verge-rev`, `obsidian` (только `.app`-бандлы; `sudo` нужен лишь если сам Homebrew ещё не установлен).
 - **`Brewfile` — CLI formulae (`12` шт., все из `homebrew/core`):**
   `bat`, `biome`, `eza`, `fd`, `gh`, `jq`, `mise`, `ouch`, `ripgrep`, `ruff`, `typst`, `uv`.
-- **`Brewfile` — GUI casks (`24` шт., все из `homebrew/cask`, `0` дополнительных taps; итого `26` вместе с `Brewfile.base`):**
-  `antigravity`, `antigravity-cli`, `antigravity-ide`, `artcraft-launcher`, `bruno`, `dbeaver-community`, `deepseek-harness`, `drawio`, `figma`, `google-chrome`, `handy`, `jetbrains-toolbox`, `keka`, `obs`, `onlyoffice`, `openmtp`, `openvpn-connect`, `orbstack`, `pearcleaner`, `sonarqube-cli`, `telegram`, `utm`, `windows-app`, `yandex-music`.
+- **`Brewfile` — GUI casks (`23` шт., все из `homebrew/cask`, `0` дополнительных taps; итого `25` вместе с `Brewfile.base`):**
+  `antigravity`, `antigravity-cli`, `antigravity-ide`, `artcraft-launcher`, `bruno`, `dbeaver-community`, `deepseek-harness`, `drawio`, `figma`, `google-chrome`, `handy`, `jetbrains-toolbox`, `keka`, `obs`, `onlyoffice`, `openmtp`, `openvpn-connect`, `orbstack`, `pearcleaner`, `sonarqube-cli`, `utm`, `windows-app`, `yandex-music`.
   - `.pkg`-установщики (требуют `sudo` на шаге `--brew`): `openvpn-connect`, `windows-app`.
-- **Осознанно не переносится:** `libreoffice`, `android-file-transfer`, `Android Studio`, `Riot Client`, `rustup`/`cargo`, `go`, `java`, `php`, Python `3.12`/`3.13`, `Manrope` и Nerd Fonts, `fzf`/`zoxide`/`git-delta`/`dust`/`procs`, `stow`/`chezmoi`.
+- **Осознанно не переносится:** `telegram` (ставится из App Store), `libreoffice`, `android-file-transfer`, `Android Studio`, `Riot Client`, `rustup`/`cargo`, `go`, `java`, `php`, Python `3.12`/`3.13`, `Manrope` и Nerd Fonts, `fzf`/`zoxide`/`git-delta`/`dust`/`procs`, `stow`/`chezmoi`.
 
 ## 4. Рантаймы и конфиги
 - **`mise` (`mise/config.toml` → `~/.config/mise/config.toml`):**

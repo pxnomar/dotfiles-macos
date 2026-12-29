@@ -14,7 +14,7 @@ brew "ruff"
 brew "typst"
 brew "uv"
 
-# ---------- GUI Casks (24; plus 2 in Brewfile.base) ----------
+# ---------- GUI Casks (23; plus 2 in Brewfile.base) ----------
 cask "antigravity"
 cask "antigravity-cli"
 cask "antigravity-ide"
@@ -35,7 +35,6 @@ cask "openvpn-connect"
 cask "orbstack"
 cask "pearcleaner"
 cask "sonarqube-cli"
-cask "telegram"
 cask "utm"
 cask "windows-app"
 cask "yandex-music"
