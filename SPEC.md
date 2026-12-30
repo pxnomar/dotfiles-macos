@@ -22,7 +22,7 @@ dotfiles-macos/
 ├── ide/
 │   └── extensions.txt   # 18 расширений Antigravity IDE
 ├── macos/
-│   └── settings.sh      # Автонастройка macOS (Дисплеи + Night Shift, Оформление, Рабочий стол и Dock)
+│   └── settings.sh      # Автонастройка macOS (Дисплеи, Аккумулятор, Обновления, Оформление, Dock, Меню, Spotlight, Экран, Клавиатура, Трекпад)
 ├── mise/
 │   └── config.toml      # -> ~/.config/mise/config.toml
 └── zsh/
@@ -65,12 +65,20 @@ dotfiles-macos/
 - **Antigravity App / CLI:** 7 Marketplace-плагинов (`chrome-devtools-plugin`, `context7`, `figma`, `gemini-api`, `gsheets`, `modern-web-guidance-plugin`, `wordpress`) зафиксированы шпаргалкой в `README.md` (ставятся вручную в Plugins Manager, т.к. часть требует OAuth).
 
 ### 4.3 Настройки macOS (`macos/settings.sh` + `--macos`)
-- **Порядок выполнения:** закрывает `System Settings` (чтобы кэш UI не перезаписал ключи), применяет настройки, перезапускает `Dock`, `Finder` и `SystemUIServer`.
-- **Дисплеи (`DisplayServices` + `CoreBrightness` через один вызов `swift`):** выключает автояркость на встроенном дисплее (`DisplayServicesEnableAmbientLightCompensation(id, false)`) и включает Night Shift 24/7 (`CBBlueLightClient`: расписание `00:00–23:59`, `mode = 2`, максимальная теплота `1.0`, `enabled = true`).
+- **Порядок выполнения:** закрывает `System Settings` (чтобы кэш UI не перезаписал ключи), применяет настройки (включая единый вызов `swift` для `DisplayServices`, `CoreBrightness`, `PowerUI`, `SkyLight` и проверки браузера), перезапускает `Dock`, `Finder`, `SystemUIServer`, `ControlCenter` и `Spotlight`.
+- **Дисплеи (`DisplayServices` + `CoreBrightness`):** выключает автояркость на встроенном дисплее (`DisplayServicesEnableAmbientLightCompensation(id, false)`) и включает Night Shift 24/7 (`CBBlueLightClient`: расписание `00:00–23:59`, `mode = 2`, максимальная теплота `1.0`, `enabled = true`).
+- **Аккумулятор (`PowerUISmartChargeClient` + `pmset` + `/Library/Preferences/.GlobalPreferences`):** лимит зарядки `90%` (`mclEnabled = 1`), оптимизированная зарядка (`optimizedCharging = 1`), `lowpowermode = 0`, `lessbright = 0`, `sleep = 0` от сети, `womp = 0` от батареи / `1` от сети, `com.apple.coremedia.optimizeVideoStreamingOnBattery = true`. `sudo` запрашивается только при отличии системных значений от целевых.
+- **Основные → Обновление ПО (`/Library/Preferences/com.apple.SoftwareUpdate`):** `AutomaticDownload = false`, `AutomaticallyInstallMacOSUpdates = false`, `ConfigDataInstall = true`, `CriticalUpdateInstall = true`.
 - **Оформление (`NSGlobalDomain`):** `AppleInterfaceStyle = Dark`, `NSGlassTintAmount = 1` (+ `NSGlassBuddyTintAmount`, `NSGlassEverEditedInBuddy`), `AppleAccentColor = 1` (оранжевый), автоцвет выделения (`AppleHighlightColor` удаляется), `NSTableViewDefaultSizeMode = 3` (большие значки), `AppleReduceDesktopTinting = false`.
 - **Рабочий стол и Dock (`com.apple.dock`, `com.apple.WindowManager`, `com.apple.widgets`, `com.apple.spaces`, `NSGlobalDomain`):** Dock (`tilesize = 55`, `magnification = false`, `orientation = bottom`, `mineffect = scale`, `minimize-to-application = true`, `show-recents = false`), Stage Manager (`AppWindowGroupingBehavior = 1` как `int`), виджеты (`com.apple.widgets widgetAppearance = 0` — «Всегда»), `EnableTiledWindowMargins = false`, Mission Control и `spans-displays = false`, все 4 активных угла в `1` (выключены).
+- **Строка меню (`SkyLight` + `com.apple.controlcenter` / `ByHost` + `com.apple.TextInputMenu` + `ByHost/com.apple.Spotlight`):** фон строки меню выключен (`SLSSetMenuBarUseBlurredAppearance(false, true)`), `AutoHideMenuBarOption = 2`, `_HIHideMenuBar = false`, `AppleMenuBarVisibleInFullscreen = false`, `NumberOfRecents = 0`, `ShowSuggestions = true`, `RemoteLiveActivitiesEnabled = true`, все 15 модулей строки меню (`2` / `8`), `userMenuExtraStyle = 2`, `TextInputMenu visible = true`, `MenuItemHidden = true` для Spotlight.
+- **Spotlight (`com.apple.Spotlight` + `com.apple.assistant.support`):** `Search Queries Data Sharing Status = 2`, `PasteboardHistoryEnabled = true`, `SPPasteboardFTEEngaged = true`, точные массивы `EnabledPreferenceRules` (8 элементов) и `DisabledUTTypes` (14 элементов).
+- **Экран блокировки (`pmset`, `com.apple.screensaver`, `com.apple.controlcenter`, `/Library/Preferences/com.apple.loginwindow`):** `displaysleep = 10` (батарея и сеть), `askForPassword = 1`, `askForPasswordDelay = 0`, `ShowLiveActivitiesAtLockScreen = true`, `HideUserAvatarAndName = false`, `RetriesUntilHint = 0`, `LoginwindowText` удалён, `SHOWFULLNAME = false`, `PowerOffDisabled = false`.
+- **Клавиатура (`NSGlobalDomain`, `com.apple.HIToolbox`, `KeyboardBrightnessClient`, Carbon `TIS`):** `KeyRepeat = 2`, `InitialKeyRepeat = 15`, `AppleKeyboardUIMode = 2`, `AppleFnUsageType = 1`, Диктовка выкл, автояркость подсветки вкл + `idleDimTime = 0.0`, источники ввода: включены `Russian` и `ABC`, `US` отключён.
+- **Трекпад (`AppleMultitouchTrackpad`, `AppleBluetoothMultitouch.trackpad`, `NSGlobalDomain`, `ByHost`, `com.apple.dock`):** точная синхронизация всех 3 вкладок трекпада (`scaling = 0.875`, лёгкий клик, Force Click вкл, естественная прокрутка выкл, жесты 2/3 пальцами, `showAppExposeGestureEnabled`, `showLaunchpadGestureEnabled`, `showDesktopGestureEnabled`).
+- **Закреплённые приложения в Dock (`persistent-apps` / `persistent-others`):** выполняется последним перед `activateSettings -u` и перезапуском `Dock`; оставляет только `Finder` (встроенный слева) + `Clash Verge`, `Antigravity`, `DeepSeek Harness`, `Antigravity IDE`, `Google Chrome` (пропуская неустановленные).
 - **Браузер по умолчанию:** если `Google Chrome` установлен и ещё не обработчик `https`, вызывает `LSSetDefaultHandlerForURLScheme` для `http` и `https` (macOS покажет одно окно подтверждения).
-- **Read-back проверка:** скрипт проверяет состояние автояркости (`DisplayServicesAmbientLightCompensationEnabled`), Night Shift (`getBlueLightStatus:` / `getStrength:`) и все записанные/удалённые ключи `defaults` после перезапуска `Dock`/`Finder`/`SystemUIServer`.
+- **Read-back проверка:** скрипт проверяет состояние автояркости, Night Shift, `PowerUI` (`chargeLimit`, `mclEnabled`, `optimizedCharging`), `SLSGetMenuBarUseBlurredAppearance`, `pmset -g custom`, массивы Spotlight (через `defaults export | python3`) и все записанные/удалённые ключи `defaults` (включая `-currentHost`).
 
 ## 5. Политика `zsh` (целевой холодный старт `< 60 ms`)
 - **Движок:** голый `zsh` без фреймворков и сторонних плагинов, 100% совместимость со встроенным `Terminal.app` (без TrueColor и без Nerd Fonts).

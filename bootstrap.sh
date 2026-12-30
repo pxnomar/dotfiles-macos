@@ -20,7 +20,7 @@ Options:
   --runtimes  Install mise tools (node, pnpm) and uv Python 3.14 + markitdown[all]
   --ide       Install Antigravity IDE extensions from ide/extensions.txt
   --dsh       Install DeepSeek Harness Desktop plugins from dsh/plugins.txt (after first app launch + Cmd+Q)
-  --macos     Apply macOS System Settings (Displays + Night Shift 24/7, Appearance, Desktop & Dock) via macos/settings.sh
+  --macos     Apply macOS System Settings (Displays, Battery, Software Update, Appearance, Desktop & Dock, Menu Bar, Spotlight, Lock Screen, Keyboard, Trackpad, Dock pinned apps) via macos/settings.sh
   -h, --help  Show this help message and exit
 EOF
 }
