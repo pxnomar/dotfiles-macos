@@ -40,8 +40,13 @@ guard let ds = dlopen("/System/Library/PrivateFrameworks/DisplayServices.framewo
 guard let setAutoSym = dlsym(ds, "DisplayServicesEnableAmbientLightCompensation") else {
   fail("DisplayServicesEnableAmbientLightCompensation symbol not found")
 }
+guard let getAutoSym = dlsym(ds, "DisplayServicesAmbientLightCompensationEnabled") else {
+  fail("DisplayServicesAmbientLightCompensationEnabled symbol not found")
+}
 typealias SetAutoFn = @convention(c) (UInt32, Bool) -> Int32
+typealias GetAutoFn = @convention(c) (UInt32, UnsafeMutablePointer<Bool>) -> Int32
 let setAuto = unsafeBitCast(setAutoSym, to: SetAutoFn.self)
+let getAuto = unsafeBitCast(getAutoSym, to: GetAutoFn.self)
 
 var displayCount: UInt32 = 0
 CGGetOnlineDisplayList(0, nil, &displayCount)
@@ -58,7 +63,12 @@ if builtinDisplays.isEmpty {
     if rc != 0 {
       fail("DisplayServicesEnableAmbientLightCompensation(\(id), false) failed with code \(rc)")
     }
-    print("[macos] Auto-Brightness disabled for built-in display \(id).")
+    var enabled = true
+    let getRc = getAuto(id, &enabled)
+    if getRc != 0 || enabled {
+      fail("Auto-Brightness verification failed for display \(id) (rc=\(getRc), enabled=\(enabled))")
+    }
+    print("[macos] Auto-Brightness disabled and verified for built-in display \(id) (enabled=\(enabled)).")
   }
 }
 
@@ -188,11 +198,12 @@ defaults write com.apple.WindowManager EnableStandardClickToShowDesktop -bool tr
 defaults write com.apple.WindowManager GloballyEnabled -bool true
 defaults write com.apple.WindowManager GloballyEnabledEver -bool true
 defaults write com.apple.WindowManager AutoHide -bool false
-defaults write com.apple.WindowManager AppWindowGroupingBehavior -bool true
+defaults write com.apple.WindowManager AppWindowGroupingBehavior -int 1
 
 # Widgets
 defaults write com.apple.WindowManager StandardHideWidgets -bool false
 defaults write com.apple.WindowManager StageManagerHideWidgets -bool false
+defaults write com.apple.widgets widgetAppearance -int 0
 
 # Windows
 defaults write -g AppleWindowTabbingMode -string "fullscreen"
@@ -222,5 +233,107 @@ defaults write com.apple.dock wvous-br-modifier -int 0
 
 log "Restarting Dock, Finder, and SystemUIServer..."
 killall Dock Finder SystemUIServer 2>/dev/null || true
+sleep 1
 
+log "Verifying all applied defaults settings..."
+CHECK_COUNT=0
+FAILED_CHECKS=()
+
+verify_default() {
+  local domain="$1"
+  local key="$2"
+  local expected="$3"
+  local actual
+  CHECK_COUNT=$((CHECK_COUNT + 1))
+  actual="$(defaults read "$domain" "$key" 2>/dev/null || printf '<missing>')"
+  if [[ "$actual" != "$expected" ]]; then
+    FAILED_CHECKS+=("${domain} ${key} (expected=${expected}, actual=${actual})")
+  fi
+}
+
+verify_absent() {
+  local domain="$1"
+  local key="$2"
+  local actual
+  CHECK_COUNT=$((CHECK_COUNT + 1))
+  if actual="$(defaults read "$domain" "$key" 2>/dev/null)"; then
+    FAILED_CHECKS+=("${domain} ${key} (expected=<absent>, actual=${actual})")
+  fi
+}
+
+# Appearance
+verify_default -g AppleInterfaceStyle Dark
+verify_absent  -g AppleInterfaceStyleSwitchesAutomatically
+verify_default -g NSGlassTintAmount 1
+verify_default -g NSGlassBuddyTintAmount 1
+verify_default -g NSGlassEverEditedInBuddy 1
+verify_default -g AppleAccentColor 1
+verify_default -g AppleAquaColorVariant 1
+verify_absent  -g AppleHighlightColor
+verify_default -g NSTableViewDefaultSizeMode 3
+verify_default -g AppleReduceDesktopTinting 0
+
+# Dock
+verify_default com.apple.dock tilesize 55
+verify_default com.apple.dock magnification 0
+verify_default com.apple.dock largesize 16
+verify_default com.apple.dock orientation bottom
+verify_default com.apple.dock mineffect scale
+verify_default -g AppleActionOnDoubleClick Maximize
+verify_default -g AppleMiniaturizeOnDoubleClick 0
+verify_default com.apple.dock minimize-to-application 1
+verify_default com.apple.dock autohide 0
+verify_default com.apple.dock launchanim 1
+verify_default com.apple.dock show-process-indicators 1
+verify_default com.apple.dock show-recents 0
+
+# Desktop & Stage Manager
+verify_default com.apple.WindowManager StandardHideDesktopIcons 0
+verify_default com.apple.WindowManager HideDesktop 1
+verify_default com.apple.WindowManager EnableStandardClickToShowDesktop 1
+verify_default com.apple.WindowManager GloballyEnabled 1
+verify_default com.apple.WindowManager GloballyEnabledEver 1
+verify_default com.apple.WindowManager AutoHide 0
+verify_default com.apple.WindowManager AppWindowGroupingBehavior 1
+
+# Widgets
+verify_default com.apple.WindowManager StandardHideWidgets 0
+verify_default com.apple.WindowManager StageManagerHideWidgets 0
+verify_default com.apple.widgets widgetAppearance 0
+
+# Windows
+verify_default -g AppleWindowTabbingMode fullscreen
+verify_default -g NSCloseAlwaysConfirmsChanges 1
+verify_default -g NSQuitAlwaysKeepsWindows 1
+verify_default com.apple.WindowManager EnableTilingByEdgeDrag 1
+verify_default com.apple.WindowManager EnableTopTilingByEdgeDrag 1
+verify_default com.apple.WindowManager EnableTilingOptionAccelerator 1
+verify_default com.apple.WindowManager EnableTiledWindowMargins 0
+
+# Mission Control
+verify_default com.apple.dock mru-spaces 1
+verify_default -g AppleSpacesSwitchOnActivate 1
+verify_default com.apple.dock expose-group-apps 1
+verify_default com.apple.spaces spans-displays 0
+verify_default com.apple.dock enterMissionControlByTopWindowDrag 1
+
+# Hot Corners
+verify_default com.apple.dock wvous-tl-corner 1
+verify_default com.apple.dock wvous-tl-modifier 0
+verify_default com.apple.dock wvous-tr-corner 1
+verify_default com.apple.dock wvous-tr-modifier 0
+verify_default com.apple.dock wvous-bl-corner 1
+verify_default com.apple.dock wvous-bl-modifier 0
+verify_default com.apple.dock wvous-br-corner 1
+verify_default com.apple.dock wvous-br-modifier 0
+
+if [[ ${#FAILED_CHECKS[@]} -gt 0 ]]; then
+  printf '[macos] ERROR: The following defaults checks failed:\n' >&2
+  for mismatch in "${FAILED_CHECKS[@]}"; do
+    printf '  - %s\n' "$mismatch" >&2
+  done
+  exit 1
+fi
+
+log "Verified all ${CHECK_COUNT} defaults settings (OK)."
 log "Done. Note: global appearance settings (accent color, sidebar icon size, Liquid Glass, separate Spaces) take full effect in all apps after logout or restart."
