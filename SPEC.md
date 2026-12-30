@@ -3,8 +3,8 @@
 ## 1. Цель и границы
 - **Репозиторий:** публичный GitHub `https://github.com/pxnomar/dotfiles-macos`, клонируется в `~/.dotfiles`.
 - **Политика секретов:** строго **0 секретов** в репе (никаких ключей, токенов, `.ovpn`, подписок, `.env`, истории шелла). Локальный `AUDIT.md` хранится вне репозитория и добавлен в `.gitignore`.
-- **Область ответственности:** сырой сборщик пакетов (`Brewfile`), идемпотентный `bootstrap.sh`, конфиги `zsh`, `git` и `mise`.
-- **Вне скоупа (настраивается вручную после переустановки):** `defaults write`, схема `Terminal.app` (`Clear Dark`), тонкие настройки GUI-приложений, сторонние шрифты (`font-*`, Nerd Fonts, `Manrope`), AI-конфиги и старые хвосты в `~`.
+- **Область ответственности:** сырой сборщик пакетов (`Brewfile`), идемпотентный `bootstrap.sh`, настройки macOS (`macos/settings.sh`), конфиги `zsh`, `git` и `mise`.
+- **Вне скоупа (настраивается вручную после переустановки):** схема `Terminal.app` (`Clear Dark`), тонкие настройки GUI-приложений, сторонние шрифты (`font-*`, Nerd Fonts, `Manrope`), AI-конфиги, прочие разделы macOS System Settings и старые хвосты в `~`.
 
 ## 2. Структура репозитория (`~/.dotfiles`)
 ```text
@@ -14,13 +14,15 @@ dotfiles-macos/
 ├── SPEC.md              # Зафиксированное ТЗ
 ├── Brewfile.base        # Этап 1 (до VPN): clash-verge-rev + obsidian
 ├── Brewfile             # Этап 2: 12 CLI formulae + 23 GUI casks (0 taps)
-├── bootstrap.sh         # Идемпотентный установщик (--base | --brew | --links | --runtimes | --ide | --dsh)
+├── bootstrap.sh         # Идемпотентный установщик (--base | --brew | --links | --runtimes | --ide | --dsh | --macos)
 ├── dsh/
 │   └── plugins.txt      # 9 активных плагинов DeepSeek Harness Desktop (без пина версий)
 ├── git/
 │   └── gitconfig        # -> ~/.gitconfig
 ├── ide/
 │   └── extensions.txt   # 18 расширений Antigravity IDE
+├── macos/
+│   └── settings.sh      # Автонастройка macOS (Дисплеи + Night Shift, Оформление, Рабочий стол и Dock)
 ├── mise/
 │   └── config.toml      # -> ~/.config/mise/config.toml
 └── zsh/
@@ -62,6 +64,13 @@ dotfiles-macos/
 - **Antigravity IDE:** 18 расширений в `ide/extensions.txt` устанавливаются через `antigravity-ide --install-extension` на шаге `--ide` (входит в дефолтный прогон `bootstrap.sh`). Добавлен `biomejs.biome`, убраны дубль `ms-azuretools.vscode-docker` и тормозящий `wix.vscode-import-cost`. `settings.json` настраивается вручную в GUI.
 - **Antigravity App / CLI:** 7 Marketplace-плагинов (`chrome-devtools-plugin`, `context7`, `figma`, `gemini-api`, `gsheets`, `modern-web-guidance-plugin`, `wordpress`) зафиксированы шпаргалкой в `README.md` (ставятся вручную в Plugins Manager, т.к. часть требует OAuth).
 
+### 4.3 Настройки macOS (`macos/settings.sh` + `--macos`)
+- **Порядок выполнения:** закрывает `System Settings` (чтобы кэш UI не перезаписал ключи), применяет настройки, перезапускает `Dock`, `Finder` и `SystemUIServer`.
+- **Дисплеи (`DisplayServices` + `CoreBrightness` через один вызов `swift`):** выключает автояркость на встроенном дисплее (`DisplayServicesEnableAmbientLightCompensation(id, false)`) и включает Night Shift 24/7 (`CBBlueLightClient`: расписание `00:00–23:59`, `mode = 2`, максимальная теплота `1.0`, `enabled = true`).
+- **Оформление (`NSGlobalDomain`):** `AppleInterfaceStyle = Dark`, `NSGlassTintAmount = 1` (+ `NSGlassBuddyTintAmount`, `NSGlassEverEditedInBuddy`), `AppleAccentColor = 1` (оранжевый), автоцвет выделения (`AppleHighlightColor` удаляется), `NSTableViewDefaultSizeMode = 3` (большие значки), `AppleReduceDesktopTinting = false`.
+- **Рабочий стол и Dock (`com.apple.dock`, `com.apple.WindowManager`, `com.apple.spaces`, `NSGlobalDomain`):** Dock (`tilesize = 55`, `magnification = false`, `orientation = bottom`, `mineffect = scale`, `minimize-to-application = true`, `show-recents = false`), Stage Manager и виджеты, `EnableTiledWindowMargins = false`, Mission Control и `spans-displays = false`, все 4 активных угла в `1` (выключены).
+- **Браузер по умолчанию:** если `Google Chrome` установлен и ещё не обработчик `https`, вызывает `LSSetDefaultHandlerForURLScheme` для `http` и `https` (macOS покажет одно окно подтверждения).
+
 ## 5. Политика `zsh` (целевой холодный старт `< 60 ms`)
 - **Движок:** голый `zsh` без фреймворков и сторонних плагинов, 100% совместимость со встроенным `Terminal.app` (без TrueColor и без Nerd Fonts).
 - **`zsh/zshenv`:** `SHELL_SESSIONS_DISABLE=1`, `typeset -U path PATH`, базовый `PATH` (`$HOME/.local/bin`, `/opt/homebrew/bin`, `/opt/homebrew/sbin`).
@@ -84,7 +93,8 @@ dotfiles-macos/
 
 ## 6. Логика `bootstrap.sh`
 - `set -euo pipefail`, проверка macOS (`Darwin`) и Apple Silicon (`/opt/homebrew`).
-- Флаги: без флагов запускает все 5 шагов подряд (`--dsh` пропускается с подсказкой, если профиль Desktop не инициализирован); поддерживает `--base`, `--brew`, `--links`, `--runtimes`, `--ide`, `--dsh`, `-h|--help` (можно комбинировать).
+- Флаги: без флагов запускает все 6 шагов подряд (`--dsh` пропускается с подсказкой, если профиль Desktop не инициализирован); поддерживает `--base`, `--brew`, `--links`, `--runtimes`, `--ide`, `--dsh`, `--macos`, `-h|--help` (можно комбинировать).
+- **`--macos`:** запускает `macos/settings.sh` и напоминает про выход из учётки/перезагрузку для глобальных параметров оформления.
 - **`warm_sudo()`:** общий переиспользуемый хелпер прогрева `sudo -v` с фоновым keep-alive и очисткой через `trap` (не запускает дублирующий keep-alive).
 - **`--base` (Этап 1, до VPN):** заранее линкует `git/gitconfig` в `~/.gitconfig` (чтобы HTTP/1.1 и буфер 500 МБ подхватили и установщик Homebrew, и сам `brew`, который чистит `GIT_CONFIG_*` через `env -i`), создаёт временный `HOMEBREW_CURLRC` с `http1.1`, проверяет Xcode CLT, при отсутствии Homebrew запрашивает `sudo` через `warm_sudo()` и ставит Homebrew (скачивая `install.sh` через `curl --http1.1` циклом из 3 попыток, с `GIT_CONFIG_*`, `HOMEBREW_CURL_RETRIES=5`, `NONINTERACTIVE=1`), устанавливает `Brewfile.base` (`clash-verge-rev` и `obsidian`) с `HOMEBREW_CURLRC`, `HOMEBREW_CURL_RETRIES=5` и `brew bundle --verbose` (живой прогресс-бар `curl`) и выводит напоминание включить **TUN Mode** в Clash Verge перед полной установкой.
 - **`--brew` (Этап 2):** проверяет Xcode CLT, ставит Homebrew если отсутствует (через `warm_sudo()` + HTTP/1.1), прогревает `sudo` через `warm_sudo()` для `.pkg`-касков, запускает `brew bundle --verbose` с `HOMEBREW_CURL_RETRIES=5` по `Brewfile.base` и `Brewfile`.

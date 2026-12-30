@@ -10,7 +10,7 @@ usage() {
   cat <<'EOF'
 Usage: bootstrap.sh [OPTIONS]
 
-Without options, runs all stages in order: --brew, --links, --runtimes, --ide, --dsh
+Without options, runs all stages in order: --brew, --links, --runtimes, --ide, --dsh, --macos
 (skips --dsh gracefully if the Desktop profile is not initialized yet).
 
 Options:
@@ -20,6 +20,7 @@ Options:
   --runtimes  Install mise tools (node, pnpm) and uv Python 3.14 + markitdown[all]
   --ide       Install Antigravity IDE extensions from ide/extensions.txt
   --dsh       Install DeepSeek Harness Desktop plugins from dsh/plugins.txt (after first app launch + Cmd+Q)
+  --macos     Apply macOS System Settings (Displays + Night Shift 24/7, Appearance, Desktop & Dock) via macos/settings.sh
   -h, --help  Show this help message and exit
 EOF
 }
@@ -321,6 +322,13 @@ run_dsh() {
   fi
 }
 
+run_macos() {
+  log "Stage: --macos"
+  local macos_script="$DOTFILES_DIR/macos/settings.sh"
+  [[ -f "$macos_script" ]] || die "Missing macOS settings script: $macos_script"
+  bash "$macos_script"
+}
+
 print_base_next_steps() {
   cat <<EOF
 
@@ -339,12 +347,17 @@ Done. Next manual steps:
   1. Reload your shell:     exec zsh
   2. Sign in to GitHub CLI: gh auth login
   3. Quick sanity checks:   git config --list && mise ls && uv python list && markitdown --help
-  4. Configure Terminal.app (Clear Dark), macOS System Settings, and GUI apps manually.
+  4. Configure Terminal.app (Clear Dark), remaining macOS System Settings, and GUI apps manually.
 EOF
   if [[ "$DSH_PENDING" -eq 1 ]]; then
     cat <<EOF
   5. DeepSeek Harness plugins: open DeepSeek Harness once, fully quit it (Cmd+Q),
      then run: $DOTFILES_DIR/bootstrap.sh --dsh
+EOF
+  fi
+  if [[ "$RUN_MACOS" -eq 1 ]]; then
+    cat <<'EOF'
+  * Log out or restart macOS so global Appearance settings (accent color, sidebar icon size, Liquid Glass, separate Spaces) apply in all apps.
 EOF
   fi
 }
@@ -355,6 +368,7 @@ RUN_LINKS=0
 RUN_RUNTIMES=0
 RUN_IDE=0
 RUN_DSH=0
+RUN_MACOS=0
 EXPLICIT_DSH=0
 DSH_PENDING=0
 
@@ -364,6 +378,7 @@ if [[ $# -eq 0 ]]; then
   RUN_RUNTIMES=1
   RUN_IDE=1
   RUN_DSH=1
+  RUN_MACOS=1
   EXPLICIT_DSH=0
 else
   for arg in "$@"; do
@@ -374,6 +389,7 @@ else
       --runtimes) RUN_RUNTIMES=1 ;;
       --ide)      RUN_IDE=1 ;;
       --dsh)      RUN_DSH=1; EXPLICIT_DSH=1 ;;
+      --macos)    RUN_MACOS=1 ;;
       -h|--help)  usage; exit 0 ;;
       *)
         printf '[bootstrap] ERROR: Unknown option: %s\n\n' "$arg" >&2
@@ -394,8 +410,9 @@ fi
 [[ "$RUN_RUNTIMES" -eq 1 ]] && run_runtimes
 [[ "$RUN_IDE"      -eq 1 ]] && run_ide
 [[ "$RUN_DSH"      -eq 1 ]] && run_dsh
+[[ "$RUN_MACOS"    -eq 1 ]] && run_macos
 
-if [[ "$RUN_BASE" -eq 1 && "$RUN_BREW" -eq 0 && "$RUN_LINKS" -eq 0 && "$RUN_RUNTIMES" -eq 0 && "$RUN_IDE" -eq 0 && "$RUN_DSH" -eq 0 ]]; then
+if [[ "$RUN_BASE" -eq 1 && "$RUN_BREW" -eq 0 && "$RUN_LINKS" -eq 0 && "$RUN_RUNTIMES" -eq 0 && "$RUN_IDE" -eq 0 && "$RUN_DSH" -eq 0 && "$RUN_MACOS" -eq 0 ]]; then
   print_base_next_steps
 else
   print_next_steps

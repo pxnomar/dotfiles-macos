@@ -1,8 +1,8 @@
 # dotfiles-macos
 
-Минималистичная, воспроизводимая настройка macOS (Apple Silicon): `Brewfile`, идемпотентный `bootstrap.sh` и переносимые конфиги `zsh`, `git` и `mise`.
+Минималистичная, воспроизводимая настройка macOS (Apple Silicon): `Brewfile`, идемпотентный `bootstrap.sh`, `macos/settings.sh` и переносимые конфиги `zsh`, `git` и `mise`.
 
-Никаких секретов, токенов, `defaults write` и сторонних шрифтов.
+Никаких секретов, токенов и сторонних шрифтов.
 
 ## Быстрый старт на чистой macOS
 
@@ -33,7 +33,7 @@
 
 ## Флаги `bootstrap.sh`
 
-Без флагов выполняются все пять шагов подряд (`--dsh` аккуратно пропускается, если профиль Desktop ещё не инициализирован). Можно запускать выборочно или комбинировать:
+Без флагов выполняются все шесть шагов подряд (`--dsh` аккуратно пропускается, если профиль Desktop ещё не инициализирован). Можно запускать выборочно или комбинировать:
 
 ```bash
 ~/.dotfiles/bootstrap.sh --base      # Этап 1 (до VPN): git HTTP/1.1, Homebrew (sudo при установке), Brewfile.base с живым прогрессом
@@ -42,6 +42,7 @@
 ~/.dotfiles/bootstrap.sh --runtimes  # mise install + uv Python 3.14 + markitdown[all]
 ~/.dotfiles/bootstrap.sh --ide       # 18 расширений Antigravity IDE из ide/extensions.txt
 ~/.dotfiles/bootstrap.sh --dsh       # 9 плагинов DeepSeek Harness Desktop из dsh/plugins.txt
+~/.dotfiles/bootstrap.sh --macos     # Настройки macOS (Дисплеи + Night Shift 24/7, Оформление, Рабочий стол и Dock)
 ~/.dotfiles/bootstrap.sh --help      # Справка
 ```
 
@@ -97,9 +98,19 @@
   - `modern-web-guidance-plugin`
   - `wordpress`
 
+## Настройки macOS (`--macos`)
+
+Скрипт [macos/settings.sh](macos/settings.sh) идемпотентно закрывает «Системные настройки», применяет параметры и перезапускает `Dock`, `Finder` и `SystemUIServer`:
+
+- **Дисплеи** *(через встроенный `swift` + `DisplayServices` / `CoreBrightness`, без `sudo`)*: автояркость выключена на встроенном экране, **Night Shift** включён 24/7 (`00:00–23:59`, `mode = 2`) на максимальной теплоте (`1.0`).
+- **Оформление** (`NSGlobalDomain`): тёмная тема, `Liquid Glass` на максимум (`NSGlassTintAmount = 1`), оранжевый акцент (`AppleAccentColor = 1`), автоцвет выделения текста, крупные значки в боковом меню (`NSTableViewDefaultSizeMode = 3`), оттенение фона окон цветом обоев (`AppleReduceDesktopTinting = false`).
+- **Рабочий стол и Dock**: размер Dock `55`, без увеличения, внизу, анимация `scale`, сворачивание в значок, без недавних; Stage Manager включён, виджеты на рабочем столе и в Постановщике, плитки окон без полей (`EnableTiledWindowMargins = false`), Mission Control и отдельные Spaces на дисплеях, все 4 активных угла выключены (`1`). Если установлен **Google Chrome** и он ещё не браузер по умолчанию — запрашивает смену (одно подтверждение в диалоге macOS).
+
+> Часть глобальных параметров (оранжевый акцент, размер значков бокового меню, `Liquid Glass`, отдельные Spaces) полностью вступает в силу во всех приложениях после выхода из учётки или перезагрузки macOS.
+
 ## После установки (вручную)
 
 1. Перезапустите шелл: `exec zsh`
 2. Авторизуйтесь в GitHub CLI: `gh auth login`
 3. Проверьте окружение: `git config --list`, `mise ls`, `uv python list`, `markitdown --help`
-4. Настройте схему `Terminal.app`, системные параметры macOS и нужные GUI-приложения.
+4. Настройте схему `Terminal.app`, оставшиеся разделы macOS System Settings и нужные GUI-приложения.
